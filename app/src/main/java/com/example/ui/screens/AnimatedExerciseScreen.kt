@@ -23,8 +23,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -116,9 +114,8 @@ fun AnimatedExerciseScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Main Core Instruction
             Text(
                 text = "6 Metre Uzağa Bakın",
                 style = MaterialTheme.typography.headlineMedium,
@@ -130,18 +127,13 @@ fun AnimatedExerciseScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (!hasStarted) {
-                    "Telefonu hafifçe indirin.\nPencereden dışarı veya odanın en uzak noktasına bakın.\nHazır olduğunuzda 'Molayı Başlat'a basın."
-                } else {
-                    "Telefonu hafifçe indirin.\nPencereden dışarı veya odanın en uzak noktasına odaklanın."
-                },
+                text = "Telefonu indirin ve uzağa odaklanın.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                lineHeight = 24.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // 20-Second Countdown Display
             Box(
@@ -170,7 +162,7 @@ fun AnimatedExerciseScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = if (!hasStarted) "saniye mola" else "saniye kaldı",
+                            text = "saniye",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -183,7 +175,7 @@ fun AnimatedExerciseScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Süre Doldu ✨",
+                            text = "Tamamlandı ✨",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -192,19 +184,9 @@ fun AnimatedExerciseScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // State-specific instruction / guidance
             if (!hasStarted) {
-                Text(
-                    text = "Süre siz başlatana kadar başlamaz.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
                 // Primary Start Button
                 Button(
                     onClick = {
@@ -239,11 +221,11 @@ fun AnimatedExerciseScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Zaten Baktım / Molayı Kaydet")
+                    Text("Zaten Baktım / Tamamla")
                 }
             } else if (!isFinished) {
                 Text(
-                    text = "📳 20 saniye dolunca telefon titreyecektir.\nEkrana bakmanıza gerek yoktur.",
+                    text = "📳 Süre bitince telefon titreyecektir.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -305,22 +287,12 @@ fun AnimatedExerciseScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Uzağa Baktım / Tamamla 🌿",
+                        text = "Tamamla 🌿",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
                 }
             } else {
-                Text(
-                    text = "Göz kaslarınız tamamen gevşedi ve dinlendi.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
                 Button(
                     onClick = {
                         onComplete(20, "6 Metre Uzağa Bakış")
@@ -341,33 +313,6 @@ fun AnimatedExerciseScreen(
                         text = "Molayı Tamamla 🌿",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Explanation Card
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "Neden 6 Metre?",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Yakındaki ekrana bakarken göz kasları sürekli kasılı kalır. Sadece 6 metre ve daha uzağa bakıldığında odak kasları tamamen gevşeyerek dinlenir.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 20.sp
                     )
                 }
             }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -102,11 +101,6 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                ErgonomicsTipsCard()
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Bugünkü Kayıtlar (${uiState.todayRecords.size})",
                     style = MaterialTheme.typography.titleMedium,
@@ -250,60 +244,5 @@ private fun BreakRecordItem(record: BreakRecord) {
                 color = MaterialTheme.colorScheme.primary
             )
         }
-    }
-}
-
-@Composable
-private fun ErgonomicsTipsCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Lightbulb,
-                    contentDescription = null,
-                    tint = SoftAmber
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Göz Sağlığı İçin Ergonomi İpuçları",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            TipBullet("📐 Ekran Mesafesi", "Ekranı göz hizasının hafifçe altında, 50-70 cm (kol boyu) uzakta tutun.")
-            TipBullet("💧 Bilinçli Kırpma", "Ekran başında dakikada 5 kez kırparız. Bilinçli olarak sık kırpın.")
-            TipBullet("💡 Ortam Aydınlatması", "Oda ışığı ile ekran parlaklığı dengeli olmalıdır. Karanlıkta parlak ekrana bakmayın.")
-            TipBullet("🌙 Mavi Işık", "Yatmadan önceki saatlerde sıcak renk tonu filtrelerini devreye alın.")
-        }
-    }
-}
-
-@Composable
-private fun TipBullet(title: String, body: String) {
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
