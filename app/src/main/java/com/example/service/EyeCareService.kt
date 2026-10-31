@@ -149,6 +149,7 @@ class EyeCareService : Service() {
             EyeCareApplication.NOTIFICATION_SERVICE_ID,
             createOngoingNotification(pendingIntent)
         )
+        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(this)
     }
 
     private fun registerScreenReceiver() {
@@ -340,6 +341,7 @@ class EyeCareService : Service() {
 
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(EyeCareApplication.NOTIFICATION_ALERT_ID, builder.build())
+        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(this)
     }
 
     private fun stopTracking() {

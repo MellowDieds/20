@@ -67,6 +67,7 @@ class BreakActionReceiver : BroadcastReceiver() {
                 notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
             }
         }
+        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(context)
     }
 
     companion object {

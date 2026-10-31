@@ -31,6 +31,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -62,8 +63,9 @@ fun AnimatedExerciseScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var hasStarted by remember { mutableStateOf(false) }
     var secondsLeft by remember { mutableIntStateOf(20) }
-    var isRunning by remember { mutableStateOf(true) }
+    var isRunning by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(isRunning, secondsLeft) {
@@ -72,6 +74,7 @@ fun AnimatedExerciseScreen(
             secondsLeft--
             if (secondsLeft == 0) {
                 isFinished = true
+                isRunning = false
                 VibrationHelper.vibrateCompletion(context)
             }
         }
@@ -127,14 +130,18 @@ fun AnimatedExerciseScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Telefonu hafifçe indirin.\nPencereden dışarı veya odanın en uzak noktasına odaklanın.",
+                text = if (!hasStarted) {
+                    "Telefonu hafifçe indirin.\nPencereden dışarı veya odanın en uzak noktasına bakın.\nHazır olduğunuzda 'Molayı Başlat'a basın."
+                } else {
+                    "Telefonu hafifçe indirin.\nPencereden dışarı veya odanın en uzak noktasına odaklanın."
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 lineHeight = 24.sp
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // 20-Second Countdown Display
             Box(
@@ -145,7 +152,9 @@ fun AnimatedExerciseScreen(
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(
-                    progress = { (20 - secondsLeft) / 20f },
+                    progress = {
+                        if (!hasStarted) 0f else (20 - secondsLeft) / 20f
+                    },
                     modifier = Modifier.fillMaxSize(),
                     strokeWidth = 10.dp,
                     color = MaterialTheme.colorScheme.primary,
@@ -153,7 +162,7 @@ fun AnimatedExerciseScreen(
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!isFinished && secondsLeft > 0) {
+                    if (!isFinished) {
                         Text(
                             text = "$secondsLeft",
                             style = MaterialTheme.typography.displayLarge,
@@ -161,7 +170,7 @@ fun AnimatedExerciseScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "saniye",
+                            text = if (!hasStarted) "saniye mola" else "saniye kaldı",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -185,52 +194,154 @@ fun AnimatedExerciseScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Vibration Guidance Note
-            Text(
-                text = if (!isFinished)
-                    "📳 20 saniye dolunca telefon titreyecektir.\nEkrana bakmanıza gerek yoktur."
-                else
-                    "Göz kaslarınız gevşedi ve dinlendi.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            // State-specific instruction / guidance
+            if (!hasStarted) {
+                Text(
+                    text = "Süre siz başlatana kadar başlamaz.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-            // Controls (Pause / Reset)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledTonalButton(
-                    onClick = { isRunning = !isRunning },
-                    shape = RoundedCornerShape(14.dp)
+                // Primary Start Button
+                Button(
+                    onClick = {
+                        hasStarted = true
+                        isRunning = true
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
                 ) {
                     Icon(
-                        imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = Icons.Default.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isRunning) "Duraklat" else "Başlat")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Molayı Başlat (20 Sn)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
                 }
 
-                FilledTonalButton(
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
                     onClick = {
-                        secondsLeft = 20
-                        isRunning = true
-                        isFinished = false
+                        onComplete(20, "6 Metre Uzağa Bakış")
+                        onClose()
                     },
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Zaten Baktım / Molayı Kaydet")
+                }
+            } else if (!isFinished) {
+                Text(
+                    text = "📳 20 saniye dolunca telefon titreyecektir.\nEkrana bakmanıza gerek yoktur.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Controls (Pause / Reset)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = { isRunning = !isRunning },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isRunning) "Duraklat" else "Devam Et")
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            secondsLeft = 20
+                            isRunning = true
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sıfırla")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Button(
+                    onClick = {
+                        onComplete(20, "6 Metre Uzağa Bakış")
+                        onClose()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Sıfırla")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Uzağa Baktım / Tamamla 🌿",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
+            } else {
+                Text(
+                    text = "Göz kaslarınız tamamen gevşedi ve dinlendi.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Button(
+                    onClick = {
+                        onComplete(20, "6 Metre Uzağa Bakış")
+                        onClose()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Molayı Tamamla 🌿",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
             }
 
@@ -259,32 +370,6 @@ fun AnimatedExerciseScreen(
                         lineHeight = 20.sp
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Primary Bottom Action Button
-            Button(
-                onClick = {
-                    onComplete(20, "6 Metre Uzağa Bakış")
-                    onClose()
-                },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isFinished) "Molayı Tamamla 🌿" else "Uzağa Baktım / Tamamla 🌿",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))

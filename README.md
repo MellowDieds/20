@@ -32,31 +32,18 @@ Ekran kullanımına bağlı dijital göz yorgunluğunu (**Computer Vision Syndro
 
 ---
 
-## 📱 Yenilenen & Gerçekten Faydalı Göz Egzersizleri
+## 📱 Basit, Etkili ve Bilimsel: 20-20-20 Kuralı
 
-Göz doktorlarının önerdiği ve hissedilebilir rahatlama sağlayan 5 interaktif egzersiz:
+Ekran başında gereksiz ve uygulanamaz hareketler yerine doğrudan göz doktorlarının (AAO) altın standardı:
 
-1. **🔭 20-20-20 Uzağa Bakış (Siliyer Odak Kaslarını Gevşetme):**
-   - 20 saniye geri sayım eşliğinde telefonu bırakıp en az 6 metre (20 feet) uzağa odaklanma.
-   - **Titreşimli Bildirim:** Süre bittiğinde telefon titrer; ekrana bakmak zorunda kalmazsınız!
-   - *Faydası:* Sürekli 30-40 cm mesafedeki ekrana bakmaktan kramp giren odak kaslarını gevşetir, göz yorgunluğu kaynaklı baş ağrısını önler.
+1. **🔭 6 Metre Uzağa Odaklanma:**
+   - Ekrana bakarken kramp giren göz odak kasları (siliyer kaslar) yalnızca **en az 6 metre (20 feet)** uzağa bakıldığında tamamen gevşer.
+   - **Hazırlık & Kontrol Sizde:** Mola ekranı açıldığında süre hemen tükenmez. Kullanıcı yönergeyi okur, telefonu indirip gözlerini uzağa odaklar ve **"Molayı Başlat"** butonuna basar.
+   - **Titreşimli Geri Bildirim:** 20 saniye dolduğunda telefon titrer; süre boyunca ekrana bakmak zorunda kalmazsınız.
 
-2. **💧 Bilinçli Kırpma & Meibomian Masajı (Göz Kuruluğunu Anında Giderme):**
-   - Ekrana odaklanırken dakikada 18 olan kırpma refleksimiz 4'e düşer ve kornea kurur.
-   - 3 aşamalı döngü: *Kapat (2 sn) -> Kapakları Hafifçe Sık (Yağ bezlerini uyar) -> Aç ve Gevşet*.
-   - *Faydası:* Meibomian lipid bezlerini uyararak göz yüzeyine doğal koruyucu gözyaşı salgılanmasını sağlar, batma ve yanmayı giderir.
-
-3. **🎯 4 Yönlü Göz Kası Esnetme (Yukarı - Aşağı - Sol - Sağ):**
-   - Başınızı oynatmadan sadece göz bebekleriyle gösterilen yönlere bakış (3'er saniye).
-   - *Faydası:* Sabit noktaya bakmaktan tutulan 6 ekstraoküler göz kasını esnetir, göz arkasındaki zonklama ve baskıyı boşaltır.
-
-4. **🔍 Yakın-Uzak Odak Atlama (Akomodasyon Esnekliği):**
-   - 20 cm mesafedeki başparmak tırnağına odaklanma (3 sn) ➔ Parmağın arkasındaki en uzak nesneye odaklanma (3 sn).
-   - *Faydası:* Ekran karşısında odak kitlenmesini ve kalktıktan sonra oluşan geçici bulanık görmeyi (yalancı miyopi) çözer.
-
-5. **🧘 Sıcak Palming (Fotoreseptörleri Dinlendirme & Zihinsel Rahatlama):**
-   - 10 saniye boyunca avuç içlerini birbirine sürterek ısıtma ➔ Sıcak avuçları göz kapaklarına kubbe yapıp karanlıkta dinlenme.
-   - *Faydası:* Retinadaki rod ve kon fotoreseptörlerini ışık uyarımından arındırıp sıfırlar, göz sinirini yatıştırır.
+2. **📲 Ana Ekran Mola Sayacı Widget'ı:**
+   - Uygulamayı açmaya gerek kalmadan telefonun ana ekranından sonraki molaya kaç dakika kaldığını görün.
+   - Tek dokunuşla ana ekrandan molayı başlatın.
 
 ---
 
