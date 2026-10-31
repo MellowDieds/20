@@ -116,15 +116,16 @@ class EyeCareService : Service() {
         val isScreenOn = powerManager.isInteractive
 
         val statusText = if (isScreenOn) {
-            "Ekran süresi takip ediliyor • Kalan: ~$remainingMinutes dk"
+            "Göz koruması aktif • Sonraki mola: ~$remainingMinutes dk"
         } else {
-            "Ekran kapalı (Sayaç duraklatıldı) • Kalan: ~$remainingMinutes dk"
+            "Ekran kapalı (Mola sayacı duraklatıldı)"
         }
 
         return NotificationCompat.Builder(this, EyeCareApplication.CHANNEL_SERVICE_ID)
-            .setContentTitle("20-20-20 Göz Sağlığı Takibi")
+            .setContentTitle("20-20-20 Göz Koruması")
             .setContentText(statusText)
             .setSmallIcon(R.drawable.ic_notification_eye)
+            .setColor(0xFF00796B.toInt())
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setSilent(true)
@@ -319,16 +320,17 @@ class EyeCareService : Service() {
 
         val builder = NotificationCompat.Builder(this, EyeCareApplication.CHANNEL_ALERT_ID)
             .setSmallIcon(R.drawable.ic_notification_eye)
-            .setContentTitle("🌿 20-20-20 Mola Zamanı")
-            .setContentText("Telefonu indirip 20 saniye 6 metre uzağa bakın.")
+            .setContentTitle("🌿 20-20-20 Göz Molası")
+            .setContentText("Telefonu indirin, 20 saniye 6 metre uzağa bakın.")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    "20 dakika ekran süresi doldu. Telefonu hafifçe indirip en az 6 metre (20 feet) uzağa bakın."
+                    "20 dakika ekran süresi doldu. Göz kaslarınızı dinlendirmek için telefonu indirip 20 saniye boyunca yaklaşık 6 metre (20 feet) uzağa bakın."
                 )
             )
+            .setColor(0xFF00796B.toInt())
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setOngoing(true) // Stays permanently visible until user taps "Göster" or "Yaptım"
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setOngoing(true) // Stays visible until user chooses Göster or Yaptım
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(exercisePendingIntent)

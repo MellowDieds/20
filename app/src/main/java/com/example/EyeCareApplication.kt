@@ -38,7 +38,7 @@ class EyeCareApplication : Application() {
                 setSound(null, null)
             }
 
-            // 2. Alert Reminder Channel (high importance for heads-up, but quiet/peaceful)
+            // 2. Alert Reminder Channel (high importance for heads-up, with gentle vibration)
             val alertChannel = NotificationChannel(
                 CHANNEL_ALERT_ID,
                 "20-20-20 Mola Hatırlatıcıları",
@@ -46,7 +46,9 @@ class EyeCareApplication : Application() {
             ).apply {
                 description = "20 dakikalık mola zamanı geldiğinde nazikçe uyarır"
                 setShowBadge(true)
-                enableVibration(false)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 200, 100, 200)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
 
             notificationManager.createNotificationChannel(serviceChannel)

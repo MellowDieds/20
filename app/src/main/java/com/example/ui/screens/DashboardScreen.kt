@@ -766,7 +766,7 @@ private fun RuleEducationalCard(onOpenExercise: () -> Unit) {
             ) {
                 Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Eğitici Animasyonu Başlat")
+                Text("20-20-20 Molası Ver")
             }
         }
     }
