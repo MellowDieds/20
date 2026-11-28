@@ -63,8 +63,8 @@ GitHub deponuzdan telefonunuza hemen kurmak için iki kolay yol hazırladık:
 ### 1. Yol: Doğrudan Depodan APK İndirme
 Depodaki hazır **[`apk/20-20-20-Goz-Sagligi.apk`](apk/20-20-20-Goz-Sagligi.apk)** dosyasına tıklayıp **Download** butonuna basarak doğrudan telefonunuza indirebilir ve hemen yükleyebilirsiniz.
 
-### 2. Yol: Otomatik GitHub Actions & Releases
-Projeye eklenen `.github/workflows/build-apk.yml` sayesinde depoya her kod gönderdiğinizde veya **Actions** sekmesinden *"Run workflow"* dediğinizde GitHub sunucuları otomatik olarak en güncel APK'yı derleyip **Releases** sekmesine ekler.
+### 2. Yol: Otomatik GitHub Releases (Assets)
+Projeye eklenen `.github/workflows/build-apk.yml` iş akışı sayesinde yeni bir **Release** yayınladığınızda (veya **Actions** sekmesinden *"Run workflow"* çalıştırdığınızda) güncel `20-20-20-Goz-Sagligi.apk` dosyası sürüm notlarınızı koruyarak otomatik olarak **Assets** bölümüne eklenir.
 
 ---
 

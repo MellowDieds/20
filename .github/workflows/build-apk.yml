@@ -1,17 +1,20 @@
 name: Build and Release APK
 
 on:
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Yayınlanacak Sürüm Etiketi (Örn: v1.0.0, v1.0.1)'
+        description: 'Hedef Sürüm Etiketi (Örn: v1.0.1, v1.0.2)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
+      force_rebuild:
+        description: 'Depodaki hazır APK yerine sunucuda sıfırdan derle'
+        type: boolean
+        default: false
       is_prerelease:
-        description: 'Ön Sürüm (Pre-release) olarak işaretlensin mi?'
+        description: 'Yeni sürüm oluşturulursa Ön Sürüm (Pre-release) olarak işaretle'
         type: boolean
         default: false
 
@@ -19,15 +22,29 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build Android APK
+  release-apk:
+    name: Attach APK to Release
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Check Pre-built APK
+        id: check_apk
+        run: |
+          if [ -f "apk/20-20-20-Goz-Sagligi.apk" ] && [ "${{ github.event.inputs.force_rebuild }}" != "true" ]; then
+            echo "needs_build=false" >> $GITHUB_OUTPUT
+            mkdir -p release-apk
+            cp apk/20-20-20-Goz-Sagligi.apk release-apk/20-20-20-Goz-Sagligi.apk
+            echo "Hazır APK bulundu, hızlı yükleme kullanılacak."
+          else
+            echo "needs_build=true" >> $GITHUB_OUTPUT
+            echo "APK sunucuda Gradle ile derlenecek."
+          fi
+
       - name: Set up JDK 17
+        if: steps.check_apk.outputs.needs_build == 'true'
         uses: actions/setup-java@v5
         with:
           java-version: '17'
@@ -35,6 +52,7 @@ jobs:
           cache: gradle
 
       - name: Restore Debug Keystore
+        if: steps.check_apk.outputs.needs_build == 'true'
         run: |
           if [ -f "debug.keystore.base64" ]; then
             base64 -d debug.keystore.base64 > debug.keystore
@@ -42,6 +60,7 @@ jobs:
           fi
 
       - name: Grant execute permission for gradlew
+        if: steps.check_apk.outputs.needs_build == 'true'
         run: |
           if [ -f "gradlew" ]; then
             chmod +x gradlew
@@ -51,14 +70,17 @@ jobs:
           fi
 
       - name: Accept Android SDK Licenses
+        if: steps.check_apk.outputs.needs_build == 'true'
         run: yes | sdkmanager --licenses || true
 
       - name: Build Debug APK
+        if: steps.check_apk.outputs.needs_build == 'true'
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8"
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Prepare APK for Release
+      - name: Prepare Built APK
+        if: steps.check_apk.outputs.needs_build == 'true'
         run: |
           mkdir -p release-apk
           cp app/build/outputs/apk/debug/app-debug.apk release-apk/20-20-20-Goz-Sagligi.apk
@@ -73,46 +95,41 @@ jobs:
       - name: Determine Release Tag
         id: get_tag
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.version_tag }}"
-            # If tag is empty or named main/master, fix it to v1.0.0
-            if [ -z "$TAG" ] || [ "$TAG" = "main" ] || [ "$TAG" = "master" ]; then
-              TAG="v1.0.0"
-            fi
-            echo "tag=$TAG" >> $GITHUB_OUTPUT
-            echo "prerelease=${{ github.event.inputs.is_prerelease }}" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-            echo "prerelease=false" >> $GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
           else
-            echo "tag=v1.0.0" >> $GITHUB_OUTPUT
-            echo "prerelease=false" >> $GITHUB_OUTPUT
+            TAG="${{ github.event.inputs.version_tag }}"
+            if [ -z "$TAG" ] || [ "$TAG" = "main" ] || [ "$TAG" = "master" ]; then
+              TAG="v1.0.1"
+            fi
           fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
 
-      - name: Create or Update GitHub Release with APK
-        id: create_release
-        uses: softprops/action-gh-release@v2
+      - name: Upload APK to GitHub Release Assets
+        id: upload_release
         continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ steps.get_tag.outputs.tag }}
-          name: 20-20-20 Göz Sağlığı ${{ steps.get_tag.outputs.tag }}
-          draft: false
-          prerelease: ${{ steps.get_tag.outputs.prerelease == 'true' }}
-          files: release-apk/20-20-20-Goz-Sagligi.apk
-          generate_release_notes: true
-          body: |
-            ## 🌿 20-20-20 Göz Sağlığı Mola Hatırlatıcısı
-
-            Doğrudan Android telefonunuza kurabileceğiniz en güncel APK dosyası ektedir.
-
-            ### 📲 Kurulum Adımları:
-            1. Aşağıdaki **`20-20-20-Goz-Sagligi.apk`** dosyasına telefonunuzdan tıklayarak indirin.
-            2. İndirme tamamlandığında dosyayı açın ve **Yükle** butonuna basın.
-            3. "Bilinmeyen kaynaklardan yükleme" izni istenirse onay verin.
-
-      - name: Release Status Check
-        if: steps.create_release.outcome == 'failure'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "::warning::GitHub Release oluşturulamadı çünkü deponuzda Workflow Permissions 'Read and write' olarak seçili değil. Ancak APK başarıyla üretildi ve yukarıdaki Artifacts bölümünden hemen indirilebilir!"
+          TAG="${{ steps.get_tag.outputs.tag }}"
+          APK_FILE="release-apk/20-20-20-Goz-Sagligi.apk"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Mevcut Release ($TAG) bulundu. APK Assets bölümüne ekleniyor..."
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            echo "Yeni Release ($TAG) oluşturuluyor ve APK Assets bölümüne ekleniyor..."
+            PRERELEASE_FLAG=""
+            if [ "${{ github.event.inputs.is_prerelease }}" = "true" ]; then
+              PRERELEASE_FLAG="--prerelease"
+            fi
+            gh release create "$TAG" "$APK_FILE" \
+              --title "20-20-20 Göz Sağlığı $TAG" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi
+
+      - name: Release Permission Check
+        if: steps.upload_release.outcome == 'failure'
+        run: |
+          echo "::warning::Release Assets yüklenemedi. GitHub deponuzda Settings > Actions > General > Workflow permissions seçeneğini 'Read and write permissions' yapıp iş akışını tekrar çalıştırın. APK yedek olarak Artifacts bölümüne yüklendi."
