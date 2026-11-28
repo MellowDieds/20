@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Calendar
+import java.util.Locale
 
 class UserPreferences(context: Context) {
     private val prefs: SharedPreferences =
@@ -25,7 +27,7 @@ class UserPreferences(context: Context) {
     private val _isTestMode = MutableStateFlow(prefs.getBoolean(KEY_TEST_MODE, false))
     val isTestMode: StateFlow<Boolean> = _isTestMode.asStateFlow()
 
-    private val _isSoundEnabled = MutableStateFlow(prefs.getBoolean(KEY_SOUND_ENABLED, false))
+    private val _isSoundEnabled = MutableStateFlow(prefs.getBoolean(KEY_SOUND_ENABLED, true))
     val isSoundEnabled: StateFlow<Boolean> = _isSoundEnabled.asStateFlow()
 
     private val _autoStartOnBoot = MutableStateFlow(prefs.getBoolean(KEY_AUTO_START, true))
@@ -95,6 +97,36 @@ class UserPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_SAVED_ALERT_ACTIVE, active).apply()
     }
 
+    fun getTodayScreenTimeSeconds(): Int {
+        val today = getTodayDateKey()
+        val savedDate = prefs.getString(KEY_TODAY_DATE, "")
+        return if (savedDate == today) prefs.getInt(KEY_TODAY_SCREEN_TIME_SECONDS, 0) else 0
+    }
+
+    fun saveTodayScreenTimeSeconds(seconds: Int) {
+        prefs.edit()
+            .putString(KEY_TODAY_DATE, getTodayDateKey())
+            .putInt(KEY_TODAY_SCREEN_TIME_SECONDS, seconds)
+            .apply()
+    }
+
+    fun getTodayCompletedCount(): Int {
+        val today = getTodayDateKey()
+        val savedDate = prefs.getString(KEY_TODAY_COMPLETED_DATE, "")
+        return if (savedDate == today) prefs.getInt(KEY_TODAY_COMPLETED_COUNT, 0) else 0
+    }
+
+    fun saveTodayCompletedCount(count: Int) {
+        prefs.edit()
+            .putString(KEY_TODAY_COMPLETED_DATE, getTodayDateKey())
+            .putInt(KEY_TODAY_COMPLETED_COUNT, count)
+            .apply()
+    }
+
+    fun getEffectiveTargetSeconds(): Int {
+        return if (_isTestMode.value) 20 else _intervalMinutes.value * 60
+    }
+
     fun setGithubRepo(repo: String) {
         val trimmed = repo.trim().removePrefix("https://github.com/").removeSuffix("/")
         prefs.edit().putString(KEY_GITHUB_REPO, trimmed).apply()
@@ -102,7 +134,7 @@ class UserPreferences(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_GITHUB_REPO = "mellowdieds/20-20-20-Goz-Sagligi"
+        const val DEFAULT_GITHUB_REPO = "MellowDieds/20"
         private const val KEY_GITHUB_REPO = "github_repo"
         private const val KEY_INTERVAL_MINUTES = "interval_minutes"
         private const val KEY_SNOOZE_MINUTES = "snooze_minutes"
@@ -115,6 +147,21 @@ class UserPreferences(context: Context) {
         private const val KEY_SAVED_SNOOZE_COUNT = "saved_snooze_count"
         private const val KEY_SAVED_ALERT_ACTIVE = "saved_alert_active"
         private const val KEY_RESET_ON_SCREEN_OFF = "reset_on_screen_off"
+        private const val KEY_TODAY_DATE = "today_date"
+        private const val KEY_TODAY_SCREEN_TIME_SECONDS = "today_screen_time_seconds"
+        private const val KEY_TODAY_COMPLETED_DATE = "today_completed_date"
+        private const val KEY_TODAY_COMPLETED_COUNT = "today_completed_count"
+
+        fun getTodayDateKey(): String {
+            val cal = Calendar.getInstance()
+            return String.format(
+                Locale.US,
+                "%04d-%02d-%02d",
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH)
+            )
+        }
 
         @Volatile
         private var INSTANCE: UserPreferences? = null

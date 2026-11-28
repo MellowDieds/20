@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.example.service.EyeCareStateHolder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -86,6 +87,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshDayIfNeeded()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -99,8 +105,10 @@ class MainActivity : ComponentActivity() {
         if (openExercise) {
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
-            viewModel.triggerBreakNow()
-            viewModel.consumeExerciseNavigation()
+            val app = application as EyeCareApplication
+            app.preferences.saveAlertActive(false)
+            EyeCareStateHolder.triggerExerciseNavigation()
+            com.example.widget.EyeCareWidgetProvider.updateAllWidgets(this)
         }
     }
 
@@ -186,6 +194,7 @@ fun MainContent(viewModel: EyeCareViewModel) {
                 }
                 AppScreen.EXERCISE -> {
                     AnimatedExerciseScreen(
+                        isSoundEnabled = uiState.isSoundEnabled,
                         onComplete = { duration, routine ->
                             viewModel.completeBreak(duration, routine)
                             currentScreen = AppScreen.DASHBOARD

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
+import com.example.data.preferences.UserPreferences
 import com.example.service.EyeCareStateHolder
 
 class EyeCareWidgetProvider : AppWidgetProvider() {
@@ -30,19 +31,35 @@ class EyeCareWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_eye_care)
+            val prefs = UserPreferences.getInstance(context)
 
-            val elapsed = EyeCareStateHolder.currentElapsedSeconds.value
-            val target = EyeCareStateHolder.targetDurationSeconds.value
-            val isAlert = EyeCareStateHolder.isBreakAlertActive.value
-            val remainingMinutes = maxOf(0, (target - elapsed) / 60)
-
-            val statusText = if (isAlert) {
-                "Mola zamanı geldi! (6m uzağa bakın)"
+            val isRunning = EyeCareStateHolder.isServiceRunning.value
+            val isAlert = EyeCareStateHolder.isBreakAlertActive.value ||
+                (!isRunning && prefs.isSavedAlertActive())
+            val elapsed = if (isRunning) {
+                EyeCareStateHolder.currentElapsedSeconds.value
             } else {
-                "Sonraki mola: ~$remainingMinutes dk"
+                prefs.getSavedElapsedSeconds()
+            }
+            val target = if (isRunning) {
+                EyeCareStateHolder.targetDurationSeconds.value
+            } else {
+                prefs.getEffectiveTargetSeconds()
+            }
+            val remainingSeconds = maxOf(0, target - elapsed)
+            val todayCount = maxOf(
+                EyeCareStateHolder.todayCompletedCount.value,
+                prefs.getTodayCompletedCount()
+            )
+
+            val statusText = when {
+                isAlert -> "Mola zamanı geldi! (6m uzağa bakın)"
+                !isRunning && !prefs.isServiceEnabled.value -> "Koruma servisi kapalı"
+                else -> "Sonraki mola: ${EyeCareStateHolder.formatShortRemainingTime(remainingSeconds)}"
             }
 
             views.setTextViewText(R.id.widget_status, statusText)
+            views.setTextViewText(R.id.widget_today_count, "Bugün: $todayCount mola")
 
             // Intent to open Main App
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -60,7 +77,9 @@ class EyeCareWidgetProvider : AppWidgetProvider() {
             val breakIntent = Intent(context, MainActivity::class.java).apply {
                 action = MainActivity.ACTION_OPEN_EXERCISE
                 putExtra(MainActivity.EXTRA_OPEN_EXERCISE, true)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val breakPendingIntent = PendingIntent.getActivity(
                 context,

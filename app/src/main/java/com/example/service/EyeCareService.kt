@@ -1,6 +1,5 @@
 package com.example.service
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,9 +14,12 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.EyeCareApplication
 import com.example.MainActivity
 import com.example.R
+import com.example.data.preferences.UserPreferences
+import com.example.widget.EyeCareWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,27 +36,25 @@ class EyeCareService : Service() {
     private var screenReceiver: BroadcastReceiver? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var powerManager: PowerManager
-    private lateinit var alarmManager: AlarmManager
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-        alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
         val app = application as EyeCareApplication
-        // Restore saved progress in case process was recreated while in another app
+        // Restore saved progress and preferences in case process was recreated
+        EyeCareStateHolder.setTargetDurationSeconds(app.preferences.getEffectiveTargetSeconds())
         val savedSeconds = app.preferences.getSavedElapsedSeconds()
         val savedSnoozes = app.preferences.getSavedSnoozeCount()
-        if (savedSeconds > 0) {
-            EyeCareStateHolder.updateElapsedSeconds(savedSeconds)
-        }
-        if (savedSnoozes > 0) {
-            for (i in 0 until savedSnoozes) {
-                // Keep snooze count aligned
-            }
-        }
+        val savedAlertActive = app.preferences.isSavedAlertActive()
+
+        EyeCareStateHolder.updateElapsedSeconds(savedSeconds)
+        EyeCareStateHolder.restoreSnoozeCount(savedSnoozes)
+        EyeCareStateHolder.setBreakAlertActive(savedAlertActive)
+        EyeCareStateHolder.setTotalScreenTimeTodaySeconds(app.preferences.getTodayScreenTimeSeconds())
+        EyeCareStateHolder.setTodayCompletedCount(app.preferences.getTodayCompletedCount())
 
         EyeCareStateHolder.setServiceRunning(true)
         registerScreenReceiver()
@@ -65,10 +65,12 @@ class EyeCareService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopTracking()
+                EyeCareWidgetProvider.updateAllWidgets(this)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_TRIGGER_NOW -> {
+                startForegroundServiceNotification()
                 showBreakAlertNotification()
             }
             ACTION_RESET -> {
@@ -76,10 +78,16 @@ class EyeCareService : Service() {
                 val app = application as EyeCareApplication
                 app.preferences.saveElapsedSeconds(0)
                 app.preferences.saveSnoozeCount(0)
+                app.preferences.saveAlertActive(false)
+                val notificationManager =
+                    getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
+                updateOngoingNotification()
             }
             else -> {
                 startForegroundServiceNotification()
                 startTracking()
+                EyeCareWidgetProvider.updateAllWidgets(this)
             }
         }
         return START_STICKY
@@ -112,13 +120,17 @@ class EyeCareService : Service() {
     private fun createOngoingNotification(pendingIntent: PendingIntent): Notification {
         val elapsed = EyeCareStateHolder.currentElapsedSeconds.value
         val target = EyeCareStateHolder.targetDurationSeconds.value
-        val remainingMinutes = maxOf(0, (target - elapsed) / 60)
+        val remainingSeconds = maxOf(0, target - elapsed)
         val isScreenOn = powerManager.isInteractive
+        val isAlertActive = EyeCareStateHolder.isBreakAlertActive.value
 
-        val statusText = if (isScreenOn) {
-            "Göz koruması aktif • Sonraki mola: ~$remainingMinutes dk"
-        } else {
-            "Ekran kapalı (Mola sayacı duraklatıldı)"
+        val statusText = when {
+            isAlertActive -> "Mola zamanı geldi • 6 metre uzağa bakın"
+            isScreenOn -> {
+                val formatted = EyeCareStateHolder.formatShortRemainingTime(remainingSeconds)
+                "Göz koruması aktif • Sonraki mola: $formatted"
+            }
+            else -> "Ekran kapalı (Mola sayacı duraklatıldı)"
         }
 
         return NotificationCompat.Builder(this, EyeCareApplication.CHANNEL_SERVICE_ID)
@@ -144,12 +156,13 @@ class EyeCareService : Service() {
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(
             EyeCareApplication.NOTIFICATION_SERVICE_ID,
             createOngoingNotification(pendingIntent)
         )
-        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(this)
+        EyeCareWidgetProvider.updateAllWidgets(this)
     }
 
     private fun registerScreenReceiver() {
@@ -166,13 +179,13 @@ class EyeCareService : Service() {
                             EyeCareStateHolder.setScreenOn(false)
                             updateWakeLock(false)
                             val app = application as EyeCareApplication
-                            if (app.preferences.resetOnScreenOff.value) {
+                            // Preserve active break alert until user explicitly responds
+                            if (app.preferences.resetOnScreenOff.value &&
+                                !EyeCareStateHolder.isBreakAlertActive.value
+                            ) {
                                 EyeCareStateHolder.resetTimer()
                                 app.preferences.saveElapsedSeconds(0)
                                 app.preferences.saveSnoozeCount(0)
-                                app.preferences.saveAlertActive(false)
-                                val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
                             }
                             updateOngoingNotification()
                         }
@@ -184,7 +197,12 @@ class EyeCareService : Service() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
-            registerReceiver(screenReceiver, filter)
+            ContextCompat.registerReceiver(
+                this,
+                screenReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         }
     }
 
@@ -216,9 +234,20 @@ class EyeCareService : Service() {
             val app = application as EyeCareApplication
             var lastTickRealtime = SystemClock.elapsedRealtime()
             var secondCounter = 0
+            var trackedDateKey = UserPreferences.getTodayDateKey()
 
             while (isActive) {
                 delay(1000L)
+
+                val currentDateKey = UserPreferences.getTodayDateKey()
+                if (currentDateKey != trackedDateKey) {
+                    trackedDateKey = currentDateKey
+                    EyeCareStateHolder.setTotalScreenTimeTodaySeconds(0)
+                    EyeCareStateHolder.setTodayCompletedCount(0)
+                    app.preferences.saveTodayScreenTimeSeconds(0)
+                    app.preferences.saveTodayCompletedCount(0)
+                    updateOngoingNotification()
+                }
 
                 val nowRealtime = SystemClock.elapsedRealtime()
                 val deltaSeconds = ((nowRealtime - lastTickRealtime) / 1000L).toInt().coerceAtLeast(0)
@@ -237,15 +266,17 @@ class EyeCareService : Service() {
                         if (deltaSeconds > 0) {
                             val current = EyeCareStateHolder.currentElapsedSeconds.value + deltaSeconds
                             EyeCareStateHolder.updateElapsedSeconds(current)
-                            EyeCareStateHolder.incrementScreenTimeToday()
+                            EyeCareStateHolder.incrementScreenTimeToday(deltaSeconds)
                             lastTickRealtime = nowRealtime
 
-                            val isTestMode = app.preferences.isTestMode.value
-                            val targetSeconds = if (isTestMode) 20 else app.preferences.intervalMinutes.value * 60
+                            val targetSeconds = app.preferences.getEffectiveTargetSeconds()
                             EyeCareStateHolder.setTargetDurationSeconds(targetSeconds)
 
                             if (current % 5 == 0) {
                                 app.preferences.saveElapsedSeconds(current)
+                                app.preferences.saveTodayScreenTimeSeconds(
+                                    EyeCareStateHolder.totalScreenTimeTodaySeconds.value
+                                )
                             }
 
                             if (current >= targetSeconds) {
@@ -260,7 +291,9 @@ class EyeCareService : Service() {
                     // Screen is genuinely OFF
                     lastTickRealtime = nowRealtime
                     updateWakeLock(false)
-                    if (app.preferences.resetOnScreenOff.value && !EyeCareStateHolder.isBreakAlertActive.value) {
+                    if (app.preferences.resetOnScreenOff.value &&
+                        !EyeCareStateHolder.isBreakAlertActive.value
+                    ) {
                         if (EyeCareStateHolder.currentElapsedSeconds.value > 0) {
                             EyeCareStateHolder.resetTimer()
                             app.preferences.saveElapsedSeconds(0)
@@ -271,7 +304,13 @@ class EyeCareService : Service() {
                 }
 
                 secondCounter++
-                if (secondCounter % 30 == 0) {
+                val remaining = maxOf(
+                    0,
+                    EyeCareStateHolder.targetDurationSeconds.value -
+                        EyeCareStateHolder.currentElapsedSeconds.value
+                )
+                val updateInterval = if (remaining < 60 || app.preferences.isTestMode.value) 5 else 15
+                if (secondCounter % updateInterval == 0) {
                     updateOngoingNotification()
                 }
             }
@@ -288,7 +327,9 @@ class EyeCareService : Service() {
         val exerciseIntent = Intent(this, MainActivity::class.java).apply {
             action = MainActivity.ACTION_OPEN_EXERCISE
             putExtra(MainActivity.EXTRA_OPEN_EXERCISE, true)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val exercisePendingIntent = PendingIntent.getActivity(
             this,
@@ -339,9 +380,10 @@ class EyeCareService : Service() {
             .addAction(0, "Göster", exercisePendingIntent)
             .addAction(0, "Yaptım", donePendingIntent)
 
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(EyeCareApplication.NOTIFICATION_ALERT_ID, builder.build())
-        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(this)
+        updateOngoingNotification()
     }
 
     private fun stopTracking() {

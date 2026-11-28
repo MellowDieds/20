@@ -9,24 +9,12 @@ class BreakRepository(private val breakDao: BreakDao) {
 
     val allRecords: Flow<List<BreakRecord>> = breakDao.getAllRecords()
 
-    fun getTodayRecords(): Flow<List<BreakRecord>> {
-        val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return breakDao.getRecordsSince(calendar.timeInMillis)
+    fun getTodayRecords(startOfDayMillis: Long = getStartOfTodayMillis()): Flow<List<BreakRecord>> {
+        return breakDao.getRecordsSince(startOfDayMillis)
     }
 
-    fun getTodayCompletedCount(): Flow<Int> {
-        val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return breakDao.getTodayCompletedCount(calendar.timeInMillis)
+    fun getTodayCompletedCount(startOfDayMillis: Long = getStartOfTodayMillis()): Flow<Int> {
+        return breakDao.getTodayCompletedCount(startOfDayMillis)
     }
 
     suspend fun recordCompletedBreak(durationSeconds: Int = 20, routineName: String = "20-20-20 Kuralı") {
@@ -53,5 +41,17 @@ class BreakRepository(private val breakDao: BreakDao) {
 
     suspend fun clearHistory() {
         breakDao.clearAll()
+    }
+
+    companion object {
+        fun getStartOfTodayMillis(): Long {
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            return calendar.timeInMillis
+        }
     }
 }

@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.SystemClock
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,9 +59,16 @@ import androidx.compose.ui.unit.sp
 import com.example.util.VibrationHelper
 import kotlinx.coroutines.delay
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimatedExerciseScreen(
+    isSoundEnabled: Boolean = true,
     onComplete: (durationSeconds: Int, routineName: String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -65,16 +78,42 @@ fun AnimatedExerciseScreen(
     var secondsLeft by remember { mutableIntStateOf(20) }
     var isRunning by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
+    var timerSessionId by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(isRunning, secondsLeft) {
-        if (isRunning && secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
-            if (secondsLeft == 0) {
+    // Keep screen awake during the active 20-second break so short screen timeouts don't interrupt it
+    DisposableEffect(isRunning, isFinished) {
+        val window = context.findActivity()?.window
+        val keepAwake = isRunning && !isFinished
+        if (keepAwake) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // Drift-free real-time countdown loop
+    LaunchedEffect(isRunning, timerSessionId) {
+        if (!isRunning || secondsLeft <= 0) return@LaunchedEffect
+        val endTimeMillis = SystemClock.elapsedRealtime() + secondsLeft * 1000L
+
+        while (isRunning) {
+            val remainingMillis = endTimeMillis - SystemClock.elapsedRealtime()
+            val remainingSeconds = ((remainingMillis + 999L) / 1000L).toInt().coerceAtLeast(0)
+
+            if (remainingSeconds <= 0) {
+                VibrationHelper.notifyBreakCompleted(context, playSound = isSoundEnabled)
+                secondsLeft = 0
                 isFinished = true
                 isRunning = false
-                VibrationHelper.vibrateCompletion(context)
+                break
+            } else if (remainingSeconds != secondsLeft) {
+                secondsLeft = remainingSeconds
             }
+
+            delay(200L)
         }
     }
 
@@ -169,7 +208,7 @@ fun AnimatedExerciseScreen(
                     } else {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = null,
+                            contentDescription = "Mola tamamlandı",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(60.dp)
                         )
@@ -191,12 +230,16 @@ fun AnimatedExerciseScreen(
                 Button(
                     onClick = {
                         hasStarted = true
+                        isFinished = false
+                        secondsLeft = 20
                         isRunning = true
+                        timerSessionId++
                     },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
+                        .testTag("exercise_start_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
@@ -216,16 +259,21 @@ fun AnimatedExerciseScreen(
                 OutlinedButton(
                     onClick = {
                         onComplete(20, "6 Metre Uzağa Bakış")
-                        onClose()
                     },
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("exercise_quick_complete_button")
                 ) {
                     Text("Zaten Baktım / Tamamla")
                 }
             } else if (!isFinished) {
                 Text(
-                    text = "📳 Süre bitince telefon titreyecektir.",
+                    text = if (isSoundEnabled) {
+                        "📳 Süre bitince telefon titreyecek ve hafif ses verecektir."
+                    } else {
+                        "📳 Süre bitince telefon titreyecektir."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -240,7 +288,8 @@ fun AnimatedExerciseScreen(
                 ) {
                     FilledTonalButton(
                         onClick = { isRunning = !isRunning },
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("exercise_pause_button")
                     ) {
                         Icon(
                             imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -254,9 +303,12 @@ fun AnimatedExerciseScreen(
                     FilledTonalButton(
                         onClick = {
                             secondsLeft = 20
+                            isFinished = false
                             isRunning = true
+                            timerSessionId++
                         },
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("exercise_reset_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -273,12 +325,12 @@ fun AnimatedExerciseScreen(
                 Button(
                     onClick = {
                         onComplete(20, "6 Metre Uzağa Bakış")
-                        onClose()
                     },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
+                        .testTag("exercise_complete_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -296,12 +348,12 @@ fun AnimatedExerciseScreen(
                 Button(
                     onClick = {
                         onComplete(20, "6 Metre Uzağa Bakış")
-                        onClose()
                     },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
+                        .testTag("exercise_finish_complete_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

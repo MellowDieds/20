@@ -27,16 +27,19 @@ object EyeCareStateHolder {
     private val _totalScreenTimeTodaySeconds = MutableStateFlow(0)
     val totalScreenTimeTodaySeconds: StateFlow<Int> = _totalScreenTimeTodaySeconds.asStateFlow()
 
-    // Nav request to Exercise screen (e.g. from notification "Göster / Yap")
+    private val _todayCompletedCount = MutableStateFlow(0)
+    val todayCompletedCount: StateFlow<Int> = _todayCompletedCount.asStateFlow()
+
+    // Nav request to Exercise screen (e.g. from notification "Göster")
     private val _navigateToExercise = MutableStateFlow(false)
     val navigateToExercise: StateFlow<Boolean> = _navigateToExercise.asStateFlow()
 
     fun updateElapsedSeconds(seconds: Int) {
-        _currentElapsedSeconds.value = seconds
+        _currentElapsedSeconds.value = seconds.coerceAtLeast(0)
     }
 
     fun setTargetDurationSeconds(seconds: Int) {
-        _targetDurationSeconds.value = seconds
+        _targetDurationSeconds.value = seconds.coerceAtLeast(1)
     }
 
     fun setScreenOn(screenOn: Boolean) {
@@ -51,8 +54,28 @@ object EyeCareStateHolder {
         _isBreakAlertActive.value = active
     }
 
-    fun incrementScreenTimeToday() {
-        _totalScreenTimeTodaySeconds.value += 1
+    fun restoreSnoozeCount(count: Int) {
+        _currentSnoozeCount.value = count.coerceAtLeast(0)
+    }
+
+    fun setTotalScreenTimeTodaySeconds(seconds: Int) {
+        _totalScreenTimeTodaySeconds.value = seconds.coerceAtLeast(0)
+    }
+
+    fun incrementScreenTimeToday(deltaSeconds: Int = 1) {
+        if (deltaSeconds > 0) {
+            _totalScreenTimeTodaySeconds.value += deltaSeconds
+        }
+    }
+
+    fun setTodayCompletedCount(count: Int) {
+        _todayCompletedCount.value = count.coerceAtLeast(0)
+    }
+
+    fun incrementTodayCompletedCount(): Int {
+        val next = _todayCompletedCount.value + 1
+        _todayCompletedCount.value = next
+        return next
     }
 
     fun triggerExerciseNavigation() {
@@ -82,5 +105,13 @@ object EyeCareStateHolder {
         _currentElapsedSeconds.value = 0
         _currentSnoozeCount.value = 0
         _isBreakAlertActive.value = false
+    }
+
+    fun formatShortRemainingTime(remainingSeconds: Int): String {
+        val safeSeconds = remainingSeconds.coerceAtLeast(0)
+        return when {
+            safeSeconds < 60 -> "$safeSeconds sn"
+            else -> "~${safeSeconds / 60} dk"
+        }
     }
 }

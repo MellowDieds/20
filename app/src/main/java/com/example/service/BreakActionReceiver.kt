@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import com.example.EyeCareApplication
+import com.example.widget.EyeCareWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,19 +22,26 @@ class BreakActionReceiver : BroadcastReceiver() {
             ACTION_DONE -> {
                 // User tapped "Yaptım" directly from the notification
                 EyeCareStateHolder.handleBreakCompleted()
+                val newTodayCount = EyeCareStateHolder.incrementTodayCompletedCount()
                 app.preferences.saveElapsedSeconds(0)
                 app.preferences.saveAlertActive(false)
                 app.preferences.saveSnoozeCount(0)
-
-                CoroutineScope(Dispatchers.IO).launch {
-                    app.repository.recordCompletedBreak(20, "20-20-20 (Hızlı)")
-                }
+                app.preferences.saveTodayCompletedCount(newTodayCount)
 
                 Toast.makeText(context, "Tebrikler! Mola tamamlandı 🌿", Toast.LENGTH_SHORT).show()
                 notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
+                EyeCareWidgetProvider.updateAllWidgets(context)
+
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        app.repository.recordCompletedBreak(20, "20-20-20 (Hızlı)")
+                    } finally {
+                        pendingResult.finish()
+                    }
+                }
             }
             ACTION_SNOOZE -> {
-                val app = context.applicationContext as EyeCareApplication
                 val prefs = app.preferences
                 val maxSnoozes = prefs.maxSnoozes.value
                 val currentSnoozes = EyeCareStateHolder.currentSnoozeCount.value
@@ -48,26 +56,37 @@ class BreakActionReceiver : BroadcastReceiver() {
                 } else {
                     val snoozeSeconds = snoozeMinutes * 60
                     EyeCareStateHolder.handleSnooze(snoozeSeconds)
+                    prefs.saveSnoozeCount(EyeCareStateHolder.currentSnoozeCount.value)
+                    prefs.saveElapsedSeconds(EyeCareStateHolder.currentElapsedSeconds.value)
+                    prefs.saveAlertActive(false)
 
-                    CoroutineScope(Dispatchers.IO).launch {
-                        app.repository.recordSnooze(snoozeMinutes)
-                    }
-
+                    val limitSuffix = if (maxSnoozes > 0) " (${currentSnoozes + 1}/$maxSnoozes)" else ""
                     Toast.makeText(
                         context,
-                        "Mola $snoozeMinutes dakika ertelendi (${currentSnoozes + 1}/$maxSnoozes)",
+                        "Mola $snoozeMinutes dakika ertelendi$limitSuffix",
                         Toast.LENGTH_SHORT
                     ).show()
 
                     notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
+                    EyeCareWidgetProvider.updateAllWidgets(context)
+
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            app.repository.recordSnooze(snoozeMinutes)
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
                 }
             }
             ACTION_DISMISS -> {
                 EyeCareStateHolder.setBreakAlertActive(false)
+                app.preferences.saveAlertActive(false)
                 notificationManager.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
+                EyeCareWidgetProvider.updateAllWidgets(context)
             }
         }
-        com.example.widget.EyeCareWidgetProvider.updateAllWidgets(context)
     }
 
     companion object {

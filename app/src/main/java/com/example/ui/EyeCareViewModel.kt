@@ -1,20 +1,27 @@
 package com.example.ui
 
 import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.EyeCareApplication
 import com.example.data.db.BreakRecord
+import com.example.data.repository.BreakRepository
 import com.example.data.update.UpdateCheckResult
 import com.example.data.update.UpdateChecker
 import com.example.service.EyeCareService
 import com.example.service.EyeCareStateHolder
+import com.example.widget.EyeCareWidgetProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -32,9 +39,9 @@ data class EyeCareUiState(
     val todayCompletedCount: Int = 0,
     val todayRecords: List<BreakRecord> = emptyList(),
     val totalScreenTimeTodaySeconds: Int = 0,
-    val isSoundEnabled: Boolean = false,
+    val isSoundEnabled: Boolean = true,
     val resetOnScreenOff: Boolean = true,
-    val githubRepo: String = "mellowdieds/20-20-20-Goz-Sagligi",
+    val githubRepo: String = "MellowDieds/20",
     val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
     val isCheckingUpdate: Boolean = false
 ) {
@@ -64,6 +71,7 @@ data class EyeCareUiState(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EyeCareViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as EyeCareApplication
@@ -72,6 +80,26 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
 
     private val _updateCheckResult = MutableStateFlow<UpdateCheckResult>(UpdateCheckResult.Idle)
     private val _isCheckingUpdate = MutableStateFlow(false)
+    private val _startOfDayMillis = MutableStateFlow(BreakRepository.getStartOfTodayMillis())
+
+    init {
+        EyeCareStateHolder.setTargetDurationSeconds(preferences.getEffectiveTargetSeconds())
+        if (!EyeCareStateHolder.isServiceRunning.value) {
+            EyeCareStateHolder.setTotalScreenTimeTodaySeconds(preferences.getTodayScreenTimeSeconds())
+            EyeCareStateHolder.setTodayCompletedCount(preferences.getTodayCompletedCount())
+        }
+    }
+
+    private val todayCompletedCountFlow = _startOfDayMillis
+        .flatMapLatest { startOfDay -> repository.getTodayCompletedCount(startOfDay) }
+        .onEach { count ->
+            EyeCareStateHolder.setTodayCompletedCount(count)
+            preferences.saveTodayCompletedCount(count)
+            EyeCareWidgetProvider.updateAllWidgets(app)
+        }
+
+    private val todayRecordsFlow = _startOfDayMillis
+        .flatMapLatest { startOfDay -> repository.getTodayRecords(startOfDay) }
 
     private val baseUiState = combine(
         EyeCareStateHolder.currentElapsedSeconds,
@@ -84,8 +112,8 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
         preferences.intervalMinutes,
         preferences.snoozeMinutes,
         preferences.isTestMode,
-        repository.getTodayCompletedCount(),
-        repository.getTodayRecords(),
+        todayCompletedCountFlow,
+        todayRecordsFlow,
         EyeCareStateHolder.totalScreenTimeTodaySeconds,
         preferences.isSoundEnabled,
         preferences.resetOnScreenOff
@@ -140,10 +168,35 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = EyeCareUiState()
+        initialValue = EyeCareUiState(
+            targetDurationSeconds = preferences.getEffectiveTargetSeconds(),
+            intervalMinutes = preferences.intervalMinutes.value,
+            snoozeMinutes = preferences.snoozeMinutes.value,
+            maxSnoozes = preferences.maxSnoozes.value,
+            isTestMode = preferences.isTestMode.value,
+            isSoundEnabled = preferences.isSoundEnabled.value,
+            resetOnScreenOff = preferences.resetOnScreenOff.value,
+            githubRepo = preferences.githubRepo.value
+        )
     )
 
     val navigateToExercise = EyeCareStateHolder.navigateToExercise
+
+    fun refreshDayIfNeeded() {
+        val currentStartOfDay = BreakRepository.getStartOfTodayMillis()
+        if (_startOfDayMillis.value != currentStartOfDay) {
+            _startOfDayMillis.value = currentStartOfDay
+            EyeCareStateHolder.setTotalScreenTimeTodaySeconds(preferences.getTodayScreenTimeSeconds())
+            EyeCareStateHolder.setTodayCompletedCount(preferences.getTodayCompletedCount())
+            EyeCareWidgetProvider.updateAllWidgets(app)
+        }
+    }
+
+    private fun cancelBreakAlertNotification() {
+        val notificationManager =
+            app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        notificationManager?.cancel(EyeCareApplication.NOTIFICATION_ALERT_ID)
+    }
 
     fun startService() {
         preferences.setServiceEnabled(true)
@@ -169,6 +222,8 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
 
     fun triggerBreakNow() {
         EyeCareStateHolder.setBreakAlertActive(true)
+        preferences.saveAlertActive(true)
+        EyeCareWidgetProvider.updateAllWidgets(app)
     }
 
     fun snoozeBreak() {
@@ -179,6 +234,12 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
         if (maxSnoozes == 0 || currentSnoozes < maxSnoozes) {
             val snoozeSeconds = snoozeMinutes * 60
             EyeCareStateHolder.handleSnooze(snoozeSeconds)
+            preferences.saveSnoozeCount(EyeCareStateHolder.currentSnoozeCount.value)
+            preferences.saveElapsedSeconds(EyeCareStateHolder.currentElapsedSeconds.value)
+            preferences.saveAlertActive(false)
+            cancelBreakAlertNotification()
+            EyeCareWidgetProvider.updateAllWidgets(app)
+
             viewModelScope.launch {
                 repository.recordSnooze(snoozeMinutes)
             }
@@ -187,17 +248,31 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
 
     fun dismissAlert() {
         EyeCareStateHolder.setBreakAlertActive(false)
+        preferences.saveAlertActive(false)
+        cancelBreakAlertNotification()
+        EyeCareWidgetProvider.updateAllWidgets(app)
     }
 
     fun completeBreak(durationSeconds: Int = 20, routineName: String = "20-20-20 Kuralı") {
+        EyeCareStateHolder.handleBreakCompleted()
+        preferences.saveElapsedSeconds(0)
+        preferences.saveSnoozeCount(0)
+        preferences.saveAlertActive(false)
+        cancelBreakAlertNotification()
+        EyeCareWidgetProvider.updateAllWidgets(app)
+
         viewModelScope.launch {
             repository.recordCompletedBreak(durationSeconds, routineName)
-            EyeCareStateHolder.handleBreakCompleted()
         }
     }
 
     fun resetTimer() {
         EyeCareStateHolder.resetTimer()
+        preferences.saveElapsedSeconds(0)
+        preferences.saveSnoozeCount(0)
+        preferences.saveAlertActive(false)
+        cancelBreakAlertNotification()
+        EyeCareWidgetProvider.updateAllWidgets(app)
     }
 
     fun toggleTestMode(enabled: Boolean) {
@@ -205,12 +280,18 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
         val targetSeconds = if (enabled) 20 else preferences.intervalMinutes.value * 60
         EyeCareStateHolder.setTargetDurationSeconds(targetSeconds)
         EyeCareStateHolder.resetTimer()
+        preferences.saveElapsedSeconds(0)
+        preferences.saveSnoozeCount(0)
+        preferences.saveAlertActive(false)
+        cancelBreakAlertNotification()
+        EyeCareWidgetProvider.updateAllWidgets(app)
     }
 
     fun setIntervalMinutes(minutes: Int) {
         preferences.setIntervalMinutes(minutes)
         if (!preferences.isTestMode.value) {
             EyeCareStateHolder.setTargetDurationSeconds(minutes * 60)
+            EyeCareWidgetProvider.updateAllWidgets(app)
         }
     }
 
@@ -237,6 +318,9 @@ class EyeCareViewModel(application: Application) : AndroidViewModel(application)
     fun clearHistory() {
         viewModelScope.launch {
             repository.clearHistory()
+            EyeCareStateHolder.setTodayCompletedCount(0)
+            preferences.saveTodayCompletedCount(0)
+            EyeCareWidgetProvider.updateAllWidgets(app)
         }
     }
 
